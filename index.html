@@ -1,1 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="QR Grid" />
+    <title>QR Grid</title>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" type="image/png" href="./logo.png" />
+    <link rel="apple-touch-icon" href="./logo.png" />
+    <link rel="stylesheet" href="./styles.css" />
+    <!-- Vendored or cached QR generator (place a local qrcode.min.js beside sw.js for 100% cold-offline support) -->
+    <script src="./qrcode.min.js" defer></script>
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <main id="app" class="app">
+      <header class="logo-wrap" aria-label="Header logo">
+        <img
+          id="logo-orange"
+          class="logo-img is-visible"
+          src="./assets/orangelogo.png"
+          alt="Logo"
+        />
+        <img
+          id="logo-red"
+          class="logo-img"
+          src="./assets/redlogo.png"
+          alt=""
+          aria-hidden="true"
+        />
+      </header>
 
+      <section id="grid" class="qr-grid" aria-label="QR code grid"></section>
+    </main>
+
+    <div id="overlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="overlay-card">
+        <canvas id="overlay-canvas" width="600" height="600"></canvas>
+      </div>
+      <p class="overlay-hint">Tap anywhere to go back</p>
+      <p id="duplicate-msg" class="duplicate-msg hidden">
+        This has been previously selected — please choose another.
+      </p>
+    </div>
+  </body>
+</html>
