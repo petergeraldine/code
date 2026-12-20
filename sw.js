@@ -1,4 +1,4 @@
-const CACHE_NAME = "qr-grid-v2";
+const CACHE_NAME = "qr-grid-v3";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
