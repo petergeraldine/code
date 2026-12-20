@@ -1,6 +1,6 @@
 {
-  "name": "QR Grid",
-  "short_name": "QR Grid",
+  "name": "QR Code",
+  "short_name": "QR Code",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
