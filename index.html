@@ -27,6 +27,7 @@
           class="logo-img is-visible"
           src="./orangelogo.png"
           alt="Logo"
+          draggable="false"
         />
         <img
           id="logo-red"
@@ -34,6 +35,7 @@
           src="./redlogo.png"
           alt=""
           aria-hidden="true"
+          draggable="false"
         />
       </header>
 
@@ -49,6 +51,307 @@
         This has been previously selected — please choose another.
       </p>
     </div>
+
+    <div id="dateModalBackdrop" class="date-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="dateModalTitle">
+      <div class="date-modal-box">
+        <h3 id="dateModalTitle" class="date-modal-title">Date Setting</h3>
+
+        <label class="date-option-row" for="useTodayCheckbox">
+          <span>Use today's date</span>
+          <input id="useTodayCheckbox" type="checkbox" />
+        </label>
+
+        <label class="date-option-row" for="useAltCheckbox">
+          <span>Use alternative date</span>
+          <input id="useAltCheckbox" type="checkbox" />
+        </label>
+
+        <div class="alt-date-wrap">
+          <input
+            id="altDateInput"
+            type="text"
+            class="alt-date-input"
+            inputmode="numeric"
+            placeholder="dd/mm/yy"
+            maxlength="8"
+            autocomplete="off"
+            aria-label="Alternative date dd/mm/yy"
+          />
+        </div>
+
+        <div id="dateModalError" class="date-modal-error"></div>
+
+        <div class="date-modal-actions">
+          <button id="cancelDateBtn" type="button" class="date-btn-cancel">Cancel</button>
+          <button id="saveDateBtn" type="button" class="date-btn-save">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const STORAGE_KEY = 'qr_date_override_v1';
+        const HOLD_MS = 1500;
+        const MOVE_TOLERANCE_PX = 12;
+
+        const logoWrap = document.querySelector('.logo-wrap');
+        const backdrop = document.getElementById('dateModalBackdrop');
+        const useTodayCb = document.getElementById('useTodayCheckbox');
+        const useAltCb = document.getElementById('useAltCheckbox');
+        const altInput = document.getElementById('altDateInput');
+        const errorEl = document.getElementById('dateModalError');
+        const cancelBtn = document.getElementById('cancelDateBtn');
+        const saveBtn = document.getElementById('saveDateBtn');
+
+        if (!logoWrap || !backdrop || !useTodayCb || !useAltCb || !altInput || !saveBtn || !cancelBtn) return;
+
+        const clearSelection = () => {
+          const sel = window.getSelection ? window.getSelection() : null;
+          if (sel && sel.removeAllRanges) {
+            sel.removeAllRanges();
+          }
+        };
+
+        const formatDDMMYY = (dateObj) => {
+          const dd = String(dateObj.getDate()).padStart(2, '0');
+          const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+          const yy = String(dateObj.getFullYear()).slice(-2);
+          return `${dd}/${mm}/${yy}`;
+        };
+
+        const parseDDMMYY = (str) => {
+          const match = /^(\d{2})\/(\d{2})\/(\d{2})$/.exec((str || '').trim());
+          if (!match) return null;
+          const dd = Number(match[1]);
+          const mm = Number(match[2]);
+          const yy = Number(match[3]);
+          const year = 2000 + yy;
+          const candidate = new Date(year, mm - 1, dd);
+          if (
+            candidate.getFullYear() !== year ||
+            candidate.getMonth() !== mm - 1 ||
+            candidate.getDate() !== dd
+          ) {
+            return null;
+          }
+          return candidate;
+        };
+
+        const toISO = (dateObj) => {
+          const yyyy = String(dateObj.getFullYear());
+          const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+          const dd = String(dateObj.getDate()).padStart(2, '0');
+          return `${yyyy}-${mm}-${dd}`;
+        };
+
+        const loadSaved = () => {
+          try {
+            const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
+            if (parsed && parsed.mode === 'alternative' && parseDDMMYY(parsed.altDate)) {
+              return { mode: 'alternative', altDate: parsed.altDate };
+            }
+          } catch {}
+          return { mode: 'today', altDate: formatDDMMYY(new Date()) };
+        };
+
+        const getActiveDateState = () => {
+          const now = new Date();
+          const saved = loadSaved();
+          if (saved.mode === 'alternative') {
+            const parsed = parseDDMMYY(saved.altDate);
+            if (parsed) {
+              return {
+                mode: 'alternative',
+                displayDate: saved.altDate,
+                isoDate: toISO(parsed),
+                date: toISO(parsed)
+              };
+            }
+          }
+          return {
+            mode: 'today',
+            displayDate: formatDDMMYY(now),
+            isoDate: toISO(now),
+            date: toISO(now)
+          };
+        };
+
+        window.getQRCodeDate = getActiveDateState;
+
+        const emitDateChange = () => {
+          window.dispatchEvent(new CustomEvent('qrcode:datechange', { detail: getActiveDateState() }));
+        };
+
+        const syncAltInputState = () => {
+          altInput.disabled = !useAltCb.checked;
+          altInput.style.opacity = useAltCb.checked ? '1' : '0.55';
+        };
+
+        const openModal = () => {
+          clearSelection();
+          const saved = loadSaved();
+          useTodayCb.checked = saved.mode === 'today';
+          useAltCb.checked = saved.mode === 'alternative';
+          altInput.value = saved.altDate || formatDDMMYY(new Date());
+          errorEl.textContent = '';
+          syncAltInputState();
+          backdrop.classList.add('open');
+        };
+
+        const closeModal = () => {
+          backdrop.classList.remove('open');
+        };
+
+        altInput.addEventListener('input', () => {
+          const digits = altInput.value.replace(/\D/g, '').slice(0, 6);
+          let formatted = digits;
+          if (digits.length > 4) {
+            formatted = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+          } else if (digits.length > 2) {
+            formatted = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+          }
+          if (altInput.value !== formatted) {
+            altInput.value = formatted;
+          }
+          errorEl.textContent = '';
+        });
+
+        useTodayCb.addEventListener('change', () => {
+          if (useTodayCb.checked) {
+            useAltCb.checked = false;
+          } else {
+            useAltCb.checked = true;
+          }
+          errorEl.textContent = '';
+          syncAltInputState();
+        });
+
+        useAltCb.addEventListener('change', () => {
+          if (useAltCb.checked) {
+            useTodayCb.checked = false;
+          } else {
+            useTodayCb.checked = true;
+          }
+          errorEl.textContent = '';
+          syncAltInputState();
+          if (useAltCb.checked) {
+            altInput.focus();
+          }
+        });
+
+        cancelBtn.addEventListener('click', closeModal);
+
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) closeModal();
+        });
+
+        saveBtn.addEventListener('click', () => {
+          const saved = loadSaved();
+          if (useAltCb.checked) {
+            const val = altInput.value.trim();
+            if (!parseDDMMYY(val)) {
+              errorEl.textContent = 'Enter a valid date as dd/mm/yy.';
+              return;
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode: 'alternative', altDate: val }));
+          } else {
+            localStorage.setItem(
+              STORAGE_KEY,
+              JSON.stringify({ mode: 'today', altDate: saved.altDate || formatDDMMYY(new Date()) })
+            );
+          }
+          emitDateChange();
+          closeModal();
+        });
+
+        let holdTimer = null;
+        let startX = 0;
+        let startY = 0;
+        let triggered = false;
+        let touchActive = false;
+
+        const clearHold = () => {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        };
+
+        const startHold = (x, y) => {
+          clearHold();
+          clearSelection();
+          triggered = false;
+          startX = x;
+          startY = y;
+          holdTimer = setTimeout(() => {
+            triggered = true;
+            clearSelection();
+            openModal();
+          }, HOLD_MS);
+        };
+
+        const moveHold = (x, y) => {
+          if (!holdTimer) return;
+          if (Math.hypot(x - startX, y - startY) > MOVE_TOLERANCE_PX) {
+            clearHold();
+          }
+        };
+
+        logoWrap.addEventListener('touchstart', (e) => {
+          if (!e.touches || e.touches.length !== 1) return;
+          touchActive = true;
+          clearSelection();
+          const t = e.touches[0];
+          startHold(t.clientX, t.clientY);
+        }, { passive: true });
+
+        logoWrap.addEventListener('touchmove', (e) => {
+          if (!touchActive || !e.touches || e.touches.length !== 1) return;
+          const t = e.touches[0];
+          moveHold(t.clientX, t.clientY);
+        }, { passive: true });
+
+        logoWrap.addEventListener('touchend', (e) => {
+          clearHold();
+          if (triggered) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            clearSelection();
+            setTimeout(() => { triggered = false; }, 120);
+          }
+          setTimeout(() => { touchActive = false; }, 350);
+        }, { passive: false });
+
+        logoWrap.addEventListener('touchcancel', () => {
+          clearHold();
+          touchActive = false;
+        }, { passive: true });
+
+        logoWrap.addEventListener('mousedown', (e) => {
+          if (touchActive || e.button !== 0) return;
+          startHold(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (touchActive) return;
+          moveHold(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mouseup', clearHold);
+
+        logoWrap.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+        });
+
+        logoWrap.addEventListener('click', (e) => {
+          if (triggered) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            triggered = false;
+          }
+        }, true);
+
+        emitDateChange();
+      })();
+    </script>
   </body>
 </html>
-
