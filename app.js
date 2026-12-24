@@ -30,7 +30,7 @@ function getTodayDDMMYYTarget() {
     yy = String(now.getFullYear()).slice(-2);
   }
 
-  return Number(`${dd}${mm}${yy}`);
+  return parseInt(`${dd}${mm}${yy}`, 10);
 }
 
 function randomFive() {
@@ -38,12 +38,18 @@ function randomFive() {
 }
 
 function generateTrickTripleForDate(target, existingCodes = []) {
-  const used = new Set(existingCodes.map(String));
+  const used = new Set(existingCodes);
 
-  const minVal = target >= 300000 ? 10000 : 1000;
-  const maxVal = Math.min(99999, Math.max(minVal + 10, target - minVal * 2));
+  const pickRange = () => {
+    if (target < 30000) return { minVal: 1, maxVal: 9999, pad: 0 };
+    if (target > 299997) return { minVal: 100000, maxVal: 999999, pad: 6 };
+    return { minVal: 10000, maxVal: 99999, pad: 5 };
+  };
 
-  for (let i = 0; i < 4000; i++) {
+  const { minVal, maxVal, pad } = pickRange();
+  const fmt = (n) => (pad ? String(n).padStart(pad, "0") : String(n));
+
+  for (let i = 0; i < 2000; i++) {
     const lowA = Math.max(minVal, target - 2 * maxVal);
     const highA = Math.min(maxVal, target - 2 * minVal);
     if (lowA > highA) break;
@@ -59,16 +65,16 @@ function generateTrickTripleForDate(target, existingCodes = []) {
     const c = target - a - b;
     if (c < minVal || c > maxVal) continue;
 
-    const triple = [String(a), String(b), String(c)];
+    const triple = [fmt(a), fmt(b), fmt(c)];
     if (new Set(triple).size === 3 && triple.every((v) => !used.has(v))) {
       return triple;
     }
   }
 
-  const a = Math.floor(target / 3);
-  const b = Math.floor((target - a) / 2);
+  const a = Math.max(minVal, Math.min(maxVal, Math.floor(target / 3)));
+  const b = Math.max(minVal, Math.min(maxVal, Math.floor((target - a) / 2)));
   const c = target - a - b;
-  return [String(a), String(b), String(c)];
+  return [fmt(a), fmt(b), fmt(c)];
 }
 
 const state = {
@@ -103,7 +109,16 @@ function renderQRToCanvas(canvas, value, sizePx) {
       margin: 2,
       color: { dark: "#000000", light: "#ffffff" },
     }).catch(() => {});
+    return;
   }
+
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    ctx.clearRect(0, 0, sizePx, sizePx);
+    ctx.drawImage(img, 0, 0, sizePx, sizePx);
+  };
+  img.src = `https://api.qrserver.com/v1/create-qr-code/?size=${sizePx}x${sizePx}&data=${encodeURIComponent(value)}`;
 }
 
 function syncLogo() {
