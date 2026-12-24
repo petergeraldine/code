@@ -1,4 +1,4 @@
-const CACHE_NAME = "qr-grid-v8";
+const CACHE_NAME = "qr-grid-v9";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -6,8 +6,8 @@ const PRECACHE_ASSETS = [
   "./app.js",
   "./manifest.json",
   "./logo.png",
-  "./assets/orangelogo.png",
-  "./assets/redlogo.png"
+  "./orangelogo.png",
+  "./redlogo.png"
 ];
 
 self.addEventListener("install", (event) => {
