@@ -1,10 +1,11 @@
-const CACHE_NAME = "qr-grid-v11";
+const CACHE_NAME = "qr-grid-v12";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./manifest.json",
+  "./qrcode.min.js",
   "./logo.png",
   "./orangelogo.png",
   "./redlogo.png"
